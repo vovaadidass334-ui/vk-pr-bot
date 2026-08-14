@@ -1,3 +1,4 @@
+import os
 import time
 import datetime
 import random
@@ -5,9 +6,32 @@ import threading
 import sqlite3
 import vk_api
 from vk_api.bot_longpoll import VkBotLongPoll, VkBotEventType
+from http.server import HTTPServer, BaseHTTPRequestHandler
+
+# --- ВЕБ-СЕРВЕР ДЛЯ БЕСПЛАТНОГО ТАРИФА RENDER (прохождение Port Scan) ---
+class HealthCheckHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"Bot is alive!")
+
+    def log_message(self, format, *args):
+        return  # Отключаем спам логов в консоли
+
+def run_health_server():
+    port = int(os.environ.get("PORT", 10000))
+    try:
+        server = HTTPServer(('0.0.0.0', port), HealthCheckHandler)
+        print(f"✅ Веб-сервер запущен на порту {port}")
+        server.serve_forever()
+    except Exception as e:
+        print(f"Ошибка запуска веб-сервера: {e}")
+
+# Запускаем веб-сервер в отдельном фоновом потоке
+threading.Thread(target=run_health_server, daemon=True).start()
 
 # ==================== НАСТРОЙКИ ====================
-TOKEN = "vk1.a.mqd-ka88OsZF-T2VZbSIuXIDi4QFc1aXq2PbElYYiCnFG_qC3z5WlJ2sxB9RhGtR5JH09uwBiH8JnIX7b4a4FY_eNky9fsp-tUceh49XHlD8ZE59uPkYqBvy80vMQlh25o6_Clg_h6oIow-lTsPa8bN2TZLPwxYDBAcnqUSCFvhGV3bb7fYR3fSK1cIjLviNn5RXkxCMEIw196_bdfCRgw"
+TOKEN = "vk1.a.mqd-ka88OsZF-T2VZbSIuXIDi4QFc1aXq2PbElYYiCnFG_qC3z5WlJ2sxB9RhGtR5JH09uwBiH8JnIX7b4a4FY_eNky9fsp-tUceh49XHlD8ZE59uPkYqBvy80vMQlh25o6_Clg_h6oIow-lTsPa8bN2TZLPwxYDBAcnrUSCFvhGV3bb7fYR3fSK1cIjLviNn5RXkxCMEIw196_bdfCRgw"
 OWNER_ID = 827394404 
 # ===================================================
 
@@ -69,6 +93,9 @@ class PRBot:
         self.stop_time = None
         self.worker_thread = None
 
+        # Первичное сканирование беседы напрямую из ВК при старте
+        self.scan_chats_from_vk()
+
         if self.is_running:
             self.start_broadcast_thread()
 
@@ -101,6 +128,22 @@ class PRBot:
         except Exception:
             return False
 
+    def scan_chats_from_vk(self):
+        """Запрос списка диалогов напрямую через VK API"""
+        added_count = 0
+        try:
+            res = self.vk.messages.getConversations(count=200)
+            items = res.get('items', [])
+            for item in items:
+                peer_id = item['conversation']['peer']['id']
+                if peer_id > 2000000000:
+                    if self.add_chat_to_db(peer_id):
+                        added_count += 1
+            print(f"🔍 Завершен скан ВК: всего бесед {len(self.get_active_chats())}")
+        except Exception as e:
+            print(f"Ошибка при сканировании чатов из ВК: {e}")
+        return len(self.get_active_chats()), added_count
+
     def send_owner(self, msg):
         try:
             self.vk.messages.send(
@@ -110,6 +153,14 @@ class PRBot:
             )
         except Exception as e:
             print(f"Ошибка отправки сообщения владельцу: {e}")
+
+    def randomize_text(self, original_text):
+        if not original_text:
+            return ""
+        # Невидимые символы Unicode для обхода анти-спама без отображения цифр
+        invisible_chars = ['\u200b', '\u200c', '\u200d', '\ufeff']
+        invisible_suffix = "".join(random.choices(invisible_chars, k=random.randint(5, 12)))
+        return f"{original_text}\n{invisible_suffix}"
 
     def broadcast_loop(self):
         self.send_owner("🚀 **Рассылка запущена!**")
@@ -124,6 +175,8 @@ class PRBot:
                 break
 
             try:
+                # Обновляем список чатов перед каждым кругом
+                self.scan_chats_from_vk()
                 active_chats = self.get_active_chats()
                 sent_count = 0
 
@@ -137,9 +190,10 @@ class PRBot:
                         break
 
                     try:
+                        final_text = self.randomize_text(self.text)
                         self.vk.messages.send(
                             peer_id=peer_id,
-                            message=self.text,
+                            message=final_text,
                             random_id=random.randint(1, 2147483647)
                         )
                         sent_count += 1
@@ -217,7 +271,6 @@ class PRBot:
             self.send_owner("📝 **Текущий текст:**\n\n" + (self.text if self.text else "*(Текст не задан)*"))
 
         elif cmd == "!текст":
-            # Вырезаем команду "!текст" с сохранением всех переносов строк
             new_text = raw_text[len("!текст"):].strip()
             if not new_text:
                 self.send_owner("⚠️ Укажите текст после команды! Пример:\n!текст Набор в армию!")
@@ -274,21 +327,8 @@ class PRBot:
             self.send_owner("🛑 **Рассылка остановлена.**")
 
         elif cmd == "!скан_чатов":
-            try:
-                res = self.vk.messages.getConversations(count=200)
-                items = res.get('items', [])
-                added_count = 0
-
-                for item in items:
-                    peer_id = item['conversation']['peer']['id']
-                    if peer_id > 2000000000:
-                        if self.add_chat_to_db(peer_id):
-                            added_count += 1
-
-                total = len(self.get_active_chats())
-                self.send_owner(f"🔍 **Сканирование завершено!**\n• Найдено и добавлено новых чатов: {added_count}\n• Всего активных чатов в базе: {total}")
-            except Exception as e:
-                self.send_owner(f"❌ Ошибка при сканировании чатов: {e}")
+            total, added = self.scan_chats_from_vk()
+            self.send_owner(f"🔍 **Сканирование завершено!**\n• Найдено и добавлено новых чатов: {added}\n• Всего активных чатов в базе: {total}")
 
         elif cmd == "!добавить_чат":
             if not args or not args[0].isdigit():
@@ -330,8 +370,8 @@ class PRBot:
                 self.send_owner("⚠️ В базе пока нет ни одного активного чата.")
 
     def run(self):
-        print(f"✅ Бот успешно запущен в Pydroid 3! (ID группы: {self.group_id})")
-        self.send_owner("🤖 **Бот ВК онлайн!** Напишите `!помощь` в ЛС группе.")
+        print(f"✅ Бот успешно запущен на Render! (ID группы: {self.group_id})")
+        self.send_owner("🤖 **Бот ВК онлайн на Render!** Напишите `!помощь` в ЛС группе.")
 
         while True:
             try:
