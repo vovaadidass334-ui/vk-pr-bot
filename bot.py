@@ -31,19 +31,21 @@ def run_health_server():
 threading.Thread(target=run_health_server, daemon=True).start()
 
 # ==================== НАСТРОЙКИ ====================
-TOKEN = "vk1.a.mqd-ka88OsZF-T2VZbSIuXIDi4QFc1aXq2PbElYYiCnFG_qC3z5WlJ2sxB9RhGtR5JH09uwBiH8JnIX7b4a4FY_eNky9fsp-tUceh49XHlD8ZE59uPkYqBvy80vMQlh25o6_Clg_h6oIow-lTsPa8bN2TZLPwxYDBAcnrUSCFvhGV3bb7fYR3fSK1cIjLviNn5RXkxCMEIw196_bdfCRgw"
-OWNER_ID = 827394404 
+TOKEN = "vk1.a.mqd-ka88OsZF-T2VZbSIuXIDi4QFc1aXq2PbElYYiCnFG_qC3z5WlJ2sxB9RhGtR5JH09uwBiH8JnIX7b4a4FY_eNky9fsp-tUceh49XHlD8ZE59uPkYqBvy80vMQlh25o6_Clg_h6oIow-lTsPa8bN2TZLPwxYDBAcnqUSCFvhGV3bb7fYR3fSK1cIjLviNn5RXkxCMEIw196_bdfCRgw"
+OWNER_ID = 827394404
+GROUP_ID = 240834917  # <-- ВСТАВЬТЕ СВОЙ ID ГРУППЫ СЮДА!
 # ===================================================
 
 class PRBot:
-    def __init__(self, token, owner_id):
+    def __init__(self, token, owner_id, group_id):
         self.token = token
         self.owner_id = owner_id
+        self.group_id = group_id  # Теперь ID группы передаётся извне
         
         self.vk_session = vk_api.VkApi(token=self.token)
         self.vk = self.vk_session.get_api()
         
-        self.group_id = self.vk.groups.getById()[0]['id']
+        # Убрана проблемная строка!
         self.longpoll = VkBotLongPoll(self.vk_session, self.group_id)
 
         self.db_conn = sqlite3.connect('pr_bot_database.db', check_same_thread=False)
@@ -395,5 +397,6 @@ class PRBot:
                 time.sleep(5)
 
 if __name__ == "__main__":
-    bot = PRBot(token=TOKEN, owner_id=OWNER_ID)
+    # Передаём GROUP_ID в конструктор
+    bot = PRBot(token=TOKEN, owner_id=OWNER_ID, group_id=GROUP_ID)
     bot.run()
