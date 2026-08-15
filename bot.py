@@ -31,21 +31,20 @@ def run_health_server():
 threading.Thread(target=run_health_server, daemon=True).start()
 
 # ==================== НАСТРОЙКИ ====================
-TOKEN = "vk1.a.mqd-ka88OsZF-T2VZbSIuXIDi4QFc1aXq2PbElYYiCnFG_qC3z5WlJ2sxB9RhGtR5JH09uwBiH8JnIX7b4a4FY_eNky9fsp-tUceh49XHlD8ZE59uPkYqBvy80vMQlh25o6_Clg_h6oIow-lTsPa8bN2TZLPwxYDBAcnqUSCFvhGV3bb7fYR3fSK1cIjLviNn5RXkxCMEIw196_bdfCRgw"
+TOKEN = "vk1.a.mqd-ka88OsZF-T2VZbSIuXIDi4QFc1aXq2PbElYYiCnFG_qC3z5WlJ2sxB9RhGtR5JH09uwBiH8JnIX7b4a4FY_eNky9fsp-tUceh49XHlD8ZE59uPkYqBvy80vMQlh25o6_Clg_h6oIow-lTsPa8bN2TZLPwxYDBAcnrUSCFvhGV3bb7fYR3fSK1cIjLviNn5RXkxCMEIw196_bdfCRgw"
 OWNER_ID = 827394404
-GROUP_ID = 240834917  # <-- ВСТАВЬТЕ СВОЙ ID ГРУППЫ СЮДА!
+GROUP_ID = 240834917  # ID Группы
 # ===================================================
 
 class PRBot:
     def __init__(self, token, owner_id, group_id):
         self.token = token
         self.owner_id = owner_id
-        self.group_id = group_id  # Теперь ID группы передаётся извне
+        self.group_id = group_id
         
         self.vk_session = vk_api.VkApi(token=self.token)
         self.vk = self.vk_session.get_api()
         
-        # Убрана проблемная строка!
         self.longpoll = VkBotLongPoll(self.vk_session, self.group_id)
 
         self.db_conn = sqlite3.connect('pr_bot_database.db', check_same_thread=False)
@@ -95,7 +94,7 @@ class PRBot:
         self.stop_time = None
         self.worker_thread = None
 
-        # Первичное сканирование беседы напрямую из ВК при старте
+        # Первичное сканирование бесед из ВК
         self.scan_chats_from_vk()
 
         if self.is_running:
@@ -159,13 +158,12 @@ class PRBot:
     def randomize_text(self, original_text):
         if not original_text:
             return ""
-        # Невидимые символы Unicode для обхода анти-спама без отображения цифр
         invisible_chars = ['\u200b', '\u200c', '\u200d', '\ufeff']
         invisible_suffix = "".join(random.choices(invisible_chars, k=random.randint(5, 12)))
         return f"{original_text}\n{invisible_suffix}"
 
     def broadcast_loop(self):
-        self.send_owner("🚀 **Рассылка запущена!**")
+        self.send_owner("🚀 Рассылка запущена!")
         start_timestamp = time.time()
         self.stop_time = start_timestamp + (self.work_duration * 60)
 
@@ -173,17 +171,16 @@ class PRBot:
             if time.time() >= self.stop_time:
                 self.is_running = False
                 self.save_setting('is_running', '0')
-                self.send_owner("⏰ **Время работы истекло.** Рассылка автоматически остановлена.")
+                self.send_owner("⏰ Время работы истекло. Рассылка автоматически остановлена.")
                 break
 
             try:
-                # Обновляем список чатов перед каждым кругом
                 self.scan_chats_from_vk()
                 active_chats = self.get_active_chats()
                 sent_count = 0
 
                 if not active_chats:
-                    self.send_owner("⚠️ **Список активных бесед пуст.** Используйте !скан_чатов или !добавить_чат!")
+                    self.send_owner("⚠️ Список активных бесед пуст. Используйте !скан_чатов или !добавить_чат!")
                     time.sleep(60)
                     continue
 
@@ -208,7 +205,7 @@ class PRBot:
 
                 now_str = datetime.datetime.now().strftime("%H:%M:%S")
                 self.send_owner(
-                    f"✅ **Круг завершен!** ({now_str})\n"
+                    f"✅ Круг завершен! ({now_str})\n"
                     f"• Отправлено сообщений: {sent_count}\n"
                     f"• Активных бесед: {len(self.get_active_chats())}\n"
                     f"• Следующий круг через: {self.loop_interval} мин."
@@ -234,22 +231,22 @@ class PRBot:
 
         if cmd == "!помощь":
             help_msg = (
-                "📌 **Меню команд бота:**\n\n"
-                "**Основные:**\n"
-                "• `!статус` — Состояние и настройки\n"
-                "• `!текст [текст]` — Изменить текст рассылки (сохраняет переносы)\n"
-                "• `!удалить_текст` — Очистить текст рассылки\n"
-                "• `!чат_пауза [сек]` — Задержка между чатами\n"
-                "• `!круг_пауза [мин]` — Задержка между кругами\n"
-                "• `!время_работы [мин]` — Таймер авто-остановки\n"
-                "• `!старт` — Запустить рассылку\n"
-                "• `!стоп` — Остановить рассылку\n\n"
-                "**Управление чатами:**\n"
-                "• `!скан_чатов` — Авто-сканирование всех бесед бота\n"
-                "• `!список_чатов` — Посмотреть все беседы\n"
-                "• `!добавить_чат [id]` — Добавить чат вручную\n"
-                "• `!удалить_чат [id]` — Удалить чат из списка\n"
-                "• `!очистить_чаты` — Удалить ВСЕ чаты из базы"
+                "📌 Меню команд бота:\n\n"
+                "Основные:\n"
+                "• !статус — Состояние и настройки\n"
+                "• !текст [текст] — Изменить текст рассылки (сохраняет переносы)\n"
+                "• !удалить_текст — Очистить текст рассылки\n"
+                "• !чат_пауза [сек] — Задержка между чатами\n"
+                "• !круг_пауза [мин] — Задержка между кругами\n"
+                "• !время_работы [мин] — Таймер авто-остановки\n"
+                "• !старт — Запустить рассылку\n"
+                "• !стоп — Остановить рассылку\n\n"
+                "Управление чатами:\n"
+                "• !скан_чатов — Авто-сканирование всех бесед бота\n"
+                "• !список_чатов — Посмотреть все беседы\n"
+                "• !добавить_чат [id] — Добавить чат вручную\n"
+                "• !удалить_чат [id] — Удалить чат из списка\n"
+                "• !очистить_чаты — Удалить ВСЕ чаты из базы"
             )
             self.send_owner(help_msg)
 
@@ -261,16 +258,14 @@ class PRBot:
                 remaining = f"{rem_sec // 60} мин. {rem_sec % 60} сек."
 
             status_msg = (
-                f"⚙️ **Статус бота:** {status_str}\n\n"
-                f"⏱ **Пауза между чатами:** {self.chat_delay} сек.\n"
-                f"🔄 **Пауза между кругами:** {self.loop_interval} мин.\n"
-                f"⏳ **Время работы:** {self.work_duration} мин. (Осталось: {remaining})\n"
-                f"📊 **Активных бесед в базе:** {len(self.get_active_chats())}"
+                f"⚙️ Статус бота: {status_str}\n\n"
+                f"⏱ Пауза между чатами: {self.chat_delay} сек.\n"
+                f"🔄 Пауза между кругами: {self.loop_interval} мин.\n"
+                f"⏳ Время работы: {self.work_duration} мин. (Осталось: {remaining})\n"
+                f"📊 Активных бесед в базе: {len(self.get_active_chats())}"
             )
             self.send_owner(status_msg)
-            
-            # Текст отдельным сообщением с сохранением форматирования
-            self.send_owner("📝 **Текущий текст:**\n\n" + (self.text if self.text else "*(Текст не задан)*"))
+            self.send_owner("📝 Текущий текст:\n\n" + (self.text if self.text else "*(Текст не задан)*"))
 
         elif cmd == "!текст":
             new_text = raw_text[len("!текст"):].strip()
@@ -279,37 +274,37 @@ class PRBot:
                 return
             self.text = new_text
             self.save_setting('pr_text', self.text)
-            self.send_owner("✅ **Текст рассылки успешно сохранен со всеми переносами и абзацами!**")
+            self.send_owner("✅ Текст рассылки успешно сохранен со всеми переносами и абзацами!")
 
         elif cmd == "!удалить_текст":
             self.text = ""
             self.save_setting('pr_text', "")
-            self.send_owner("🗑️ **Текст рассылки удалён!** Используй `!текст [новый текст]` чтобы задать новый.")
+            self.send_owner("🗑️ Текст рассылки удалён! Используй !текст [новый текст] чтобы задать новый.")
 
         elif cmd == "!чат_пауза":
             if args and args[0].isdigit():
                 val = max(2, int(args[0]))
                 self.chat_delay = val
                 self.save_setting('chat_delay', self.chat_delay)
-                self.send_owner(f"✅ Задержка между чатами установлена на **{val} сек.**")
+                self.send_owner(f"✅ Задержка между чатами установлена на {val} сек.")
             else:
-                self.send_owner("⚠️ Укажите число в секундах! Пример: `!чат_пауза 5`")
+                self.send_owner("⚠️ Укажите число в секундах! Пример: !чат_пауза 5")
 
         elif cmd == "!круг_пауза":
             if args and args[0].isdigit():
                 self.loop_interval = int(args[0])
                 self.save_setting('loop_interval', self.loop_interval)
-                self.send_owner(f"✅ Задержка между кругами установлена на **{args[0]} мин.**")
+                self.send_owner(f"✅ Задержка между кругами установлена на {args[0]} мин.")
             else:
-                self.send_owner("⚠️ Укажите число в минутах! Пример: `!круг_пауза 30`")
+                self.send_owner("⚠️ Укажите число в минутах! Пример: !круг_пауза 30")
 
         elif cmd == "!время_работы":
             if args and args[0].isdigit():
                 self.work_duration = int(args[0])
                 self.save_setting('work_duration', self.work_duration)
-                self.send_owner(f"✅ Время работы установлено на **{args[0]} мин.**")
+                self.send_owner(f"✅ Время работы установлено на {args[0]} мин.")
             else:
-                self.send_owner("⚠️ Укажите число в минутах! Пример: `!время_работы 60`")
+                self.send_owner("⚠️ Укажите число в минутах! Пример: !время_работы 60")
 
         elif cmd == "!старт":
             if self.is_running:
@@ -318,7 +313,7 @@ class PRBot:
             self.is_running = True
             self.save_setting('is_running', '1')
             self.start_broadcast_thread()
-            self.send_owner("✅ **Рассылка запущена!**")
+            self.send_owner("✅ Рассылка запущена!")
 
         elif cmd == "!стоп":
             if not self.is_running:
@@ -326,15 +321,15 @@ class PRBot:
                 return
             self.is_running = False
             self.save_setting('is_running', '0')
-            self.send_owner("🛑 **Рассылка остановлена.**")
+            self.send_owner("🛑 Рассылка остановлена.")
 
         elif cmd == "!скан_чатов":
             total, added = self.scan_chats_from_vk()
-            self.send_owner(f"🔍 **Сканирование завершено!**\n• Найдено и добавлено новых чатов: {added}\n• Всего активных чатов в базе: {total}")
+            self.send_owner(f"🔍 Сканирование завершено!\n• Найдено и добавлено новых чатов: {added}\n• Всего активных чатов в базе: {total}")
 
         elif cmd == "!добавить_чат":
             if not args or not args[0].isdigit():
-                self.send_owner("⚠️ Укажите корректный peer_id! Пример: `!добавить_чат 2000000001`")
+                self.send_owner("⚠️ Укажите корректный peer_id! Пример: !добавить_чат 2000000001")
                 return
             peer_id = int(args[0])
             if peer_id < 2000000000:
@@ -347,7 +342,7 @@ class PRBot:
 
         elif cmd == "!удалить_чат":
             if not args or not args[0].isdigit():
-                self.send_owner("⚠️ Укажите корректный peer_id! Пример: `!удалить_чат 2000000001`")
+                self.send_owner("⚠️ Укажите корректный peer_id! Пример: !удалить_чат 2000000001")
                 return
             peer_id = int(args[0])
             if self.remove_chat_from_db(peer_id):
@@ -359,7 +354,7 @@ class PRBot:
             try:
                 self.db_cursor.execute('DELETE FROM active_chats')
                 self.db_conn.commit()
-                self.send_owner("🗑️ **Все чаты очищены!**")
+                self.send_owner("🗑️ Все чаты очищены!")
             except Exception as e:
                 self.send_owner(f"❌ Ошибка при очистке: {e}")
 
@@ -367,13 +362,13 @@ class PRBot:
             chats = self.get_active_chats()
             if chats:
                 chat_list_str = "\n".join([f"• {chat_id}" for chat_id in chats])
-                self.send_owner(f"📊 **Список активных чатов:** ({len(chats)} шт.)\n{chat_list_str}")
+                self.send_owner(f"📊 Список активных чатов: ({len(chats)} шт.)\n{chat_list_str}")
             else:
                 self.send_owner("⚠️ В базе пока нет ни одного активного чата.")
 
     def run(self):
         print(f"✅ Бот успешно запущен на Render! (ID группы: {self.group_id})")
-        self.send_owner("🤖 **Бот ВК онлайн на Render!** Напишите `!помощь` в ЛС группе.")
+        self.send_owner("🤖 Бот ВК онлайн на Render! Напишите !помощь в ЛС группе.")
 
         while True:
             try:
@@ -383,11 +378,29 @@ class PRBot:
                         peer_id = msg['peer_id']
                         from_id = msg['from_id']
                         raw_text = msg['text']
+                        action = msg.get('action')
 
+                        # === ПРОВЕРКА ДОБАВЛЕНИЯ БОТА В ЧАТ ===
                         if peer_id > 2000000000:
-                            if self.add_chat_to_db(peer_id):
-                                print(f"[+] Добавлена новая беседа: {peer_id}")
+                            # Регистрируем беседy в БД
+                            self.add_chat_to_db(peer_id)
 
+                            if action:
+                                act_type = action.get('type')
+                                member_id = action.get('member_id')
+
+                                # Если добавили бота (member_id == -group_id) или зашли по ссылке
+                                if (act_type == 'chat_invite_user' and member_id == -self.group_id) or act_type == 'chat_invite_user_by_link':
+                                    try:
+                                        user_info = self.vk.users.get(user_ids=from_id)[0]
+                                        user_name = f"{user_info['first_name']} {user_info['last_name']}"
+                                    except Exception:
+                                        user_name = f"id{from_id}"
+
+                                    notify_msg = f"🎉 Пользователь [id{from_id}|{user_name}] добавил бота в чат `{peer_id}`!"
+                                    self.send_owner(notify_msg)
+
+                        # Обслуживание команд из ЛС от владельца
                         if peer_id < 2000000000 and from_id == self.owner_id:
                             if raw_text.strip().startswith("!"):
                                 self.process_command(raw_text)
@@ -397,6 +410,5 @@ class PRBot:
                 time.sleep(5)
 
 if __name__ == "__main__":
-    # Передаём GROUP_ID в конструктор
     bot = PRBot(token=TOKEN, owner_id=OWNER_ID, group_id=GROUP_ID)
     bot.run()
